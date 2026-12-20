@@ -85,9 +85,26 @@ export function createWriteCell({ demo = null } = {}) {
     return x - half < 0 || y - half < 0 || x + half > W || y + half > H;
   };
 
-  const toLocal = (e) => {
+  const redrawPreview = () => {
+    clearPreview();
+    paintStroke(prev.getContext('2d'), pts, '#000');
+  };
+
+  // Append pointer positions to the live stroke and redraw it; fail as soon
+  // as a point leaves the cell (after drawing it, so the red tint covers it).
+  const addPoints = (events) => {
     const r = prev.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
+    for (const ev of events) {
+      const x = ev.clientX - r.left;
+      const y = ev.clientY - r.top;
+      pts.push([x, y]);
+      if (outOfBounds(x, y)) {
+        redrawPreview();
+        fail();
+        return;
+      }
+    }
+    redrawPreview();
   };
 
   const fail = () => {
@@ -148,10 +165,9 @@ export function createWriteCell({ demo = null } = {}) {
   const onDown = (e) => {
     if (e.pointerType === 'pen') penSeen = true;
     else if (penSeen && e.pointerType === 'touch') return; // palm resting while writing with a pen
-    if (active) {
-      if (e.pointerId === activeId) return;
-      endStroke(); // previous stroke never got its up event
-    }
+    // A new contact means the previous one is over, even if its up event
+    // never arrived (the pen's pointerId may be reused between strokes).
+    if (active) endStroke();
     if (flashTimer) finishWipe();
     e.preventDefault();
     activeId = e.pointerId;
@@ -160,27 +176,23 @@ export function createWriteCell({ demo = null } = {}) {
     failed = false;
     pts = [];
     listen(true);
-    const [x, y] = toLocal(e);
-    pts.push([x, y]);
-    const ctx = prev.getContext('2d');
-    clearPreview();
-    paintStroke(ctx, pts, '#000');
-    if (outOfBounds(x, y)) fail();
+    addPoints([e]);
   };
 
   const onMove = (e) => {
     if (!active || failed || e.pointerId !== activeId) return;
-    const [x, y] = toLocal(e);
-    pts.push([x, y]);
-    const ctx = prev.getContext('2d');
-    clearPreview();
-    paintStroke(ctx, pts, '#000');
-    if (outOfBounds(x, y)) fail();
+    // Pen moves arrive once per frame; the coalesced list holds the
+    // positions in between, which matter for quick short strokes.
+    const coalesced = e.getCoalescedEvents?.();
+    addPoints(coalesced && coalesced.length ? coalesced : [e]);
   };
 
   const onUp = (e) => {
     if (!active || e.pointerId !== activeId) return;
     try { prev.releasePointerCapture?.(e.pointerId); } catch (_) {}
+    // The lift point is usually past the last move event on a fast stroke;
+    // without it the end of the stroke is cut off.
+    if (!failed && e.type === 'pointerup') addPoints([e]);
     endStroke();
   };
 
