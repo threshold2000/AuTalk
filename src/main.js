@@ -5,6 +5,7 @@ import { renderWhatCount } from './pages/what-count.js';
 import { renderWhoFeeling } from './pages/who-feeling.js';
 import { renderWhatColor } from './pages/what-color.js';
 import { renderMoneyCount } from './pages/money-count.js';
+import { renderTraceSquare } from './pages/trace-square.js';
 
 const routes = {
   '': renderHome,
@@ -15,6 +16,7 @@ const routes = {
   '/who-feeling': renderWhoFeeling,
   '/what-color': renderWhatColor,
   '/money-count': renderMoneyCount,
+  '/trace-square': renderTraceSquare,
 };
 
 function route() {

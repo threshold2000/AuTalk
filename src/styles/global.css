@@ -378,6 +378,31 @@ button {
   cursor: grabbing;
 }
 
+/* module 7: trace-square — thick-framed square painting pad */
+.scene--tracepad { background: transparent; }
+.tracepad {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tracepad__base,
+.tracepad__preview {
+  position: absolute;
+  inset: 0;
+  display: block;
+  touch-action: none;
+}
+.tracepad__preview { cursor: crosshair; }
+.tracepad__preview--flash {
+  animation: tracepad-flash 0.18s steps(1) 3;
+}
+@keyframes tracepad-flash {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.1; }
+}
+
 /* module 3: count of foods tiled in a flex-wrap grid */
 .scene__count-grid {
   position: absolute;
