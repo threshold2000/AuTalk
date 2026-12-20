@@ -4,10 +4,11 @@
 
 // Geometry, expressed as a fraction of the pad size so everything scales
 // together as the responsive canvas resizes.
-const FRAME_OUTER = 0.08;  // outer edge of the black frame, inset from canvas
-const FRAME_INNER = 0.22;  // inner edge of the black frame, inset from canvas
+// Frame thickness is ~1/3 of its original look, centred on the old midline.
+const FRAME_OUTER = 0.127; // outer edge of the black frame, inset from canvas
+const FRAME_INNER = 0.173; // inner edge of the black frame, inset from canvas
 const BRUSH       = 0.11;  // brush side length
-const BORDER      = 0.012; // gray border around the black brush square
+const BORDER      = 0.012; // gray border — only visible on the in-progress stroke
 
 export function createTracePad() {
   const el = document.createElement('div');
@@ -49,7 +50,9 @@ export function createTracePad() {
     ctx.fillRect(inn, inn, innSize, innSize);
   };
 
-  const stamp = (ctx, x, y) => {
+  // Visible stamp for the live stroke: black square with a gray border so the
+  // child can see where the brush is while they drag.
+  const stampBrush = (ctx, x, y) => {
     const b   = BRUSH * W;
     const br  = BORDER * W;
     const half = b / 2;
@@ -59,7 +62,15 @@ export function createTracePad() {
     ctx.fillRect(x - half, y - half, b, b);
   };
 
-  const drawSegment = (ctx, x0, y0, x1, y1) => {
+  // Solid stamp for committed paint: no gray border, just black.
+  const stampSolid = (ctx, x, y) => {
+    const b   = BRUSH * W;
+    const half = b / 2;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x - half, y - half, b, b);
+  };
+
+  const drawSegment = (ctx, x0, y0, x1, y1, stamper) => {
     const b = BRUSH * W;
     const step = Math.max(1, b * 0.25);
     const dx = x1 - x0, dy = y1 - y0;
@@ -67,7 +78,7 @@ export function createTracePad() {
     const n = Math.max(1, Math.ceil(dist / step));
     for (let i = 1; i <= n; i++) {
       const t = i / n;
-      stamp(ctx, x0 + dx * t, y0 + dy * t);
+      stamper(ctx, x0 + dx * t, y0 + dy * t);
     }
   };
 
@@ -76,9 +87,9 @@ export function createTracePad() {
     drawFrame(ctx);
     for (const stroke of committed) {
       if (!stroke.length) continue;
-      stamp(ctx, stroke[0][0], stroke[0][1]);
+      stampSolid(ctx, stroke[0][0], stroke[0][1]);
       for (let i = 1; i < stroke.length; i++) {
-        drawSegment(ctx, stroke[i - 1][0], stroke[i - 1][1], stroke[i][0], stroke[i][1]);
+        drawSegment(ctx, stroke[i - 1][0], stroke[i - 1][1], stroke[i][0], stroke[i][1], stampSolid);
       }
     }
   };
@@ -136,7 +147,7 @@ export function createTracePad() {
     const ctx = prev.getContext('2d');
     prev.classList.remove('tracepad__preview--flash');
     clearPreview();
-    stamp(ctx, x, y);
+    stampBrush(ctx, x, y);
     pts.push([x, y]);
     if (isOutOfBounds(x, y)) fail();
   };
@@ -145,7 +156,7 @@ export function createTracePad() {
     if (!active || failed || e.pointerId !== activePointerId) return;
     const [x, y] = toLocal(e);
     const ctx = prev.getContext('2d');
-    drawSegment(ctx, lastX, lastY, x, y);
+    drawSegment(ctx, lastX, lastY, x, y, stampBrush);
     pts.push([x, y]);
     if (isOutOfBounds(x, y)) {
       fail();

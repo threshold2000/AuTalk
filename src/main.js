@@ -29,3 +29,14 @@ function route() {
 
 window.addEventListener('hashchange', route);
 window.addEventListener('DOMContentLoaded', route);
+
+// Register the service worker only in production — in `vite dev` we don't want
+// it intercepting HMR. It gives the standalone iPad PWA a reliable update
+// path: HTML goes through network-first so each open gets the latest build.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register(`${import.meta.env.BASE_URL}sw.js`)
+      .catch(() => { /* registration failed — site still works without it */ });
+  });
+}
