@@ -1,6 +1,7 @@
-// Module 7 (trace-square) component — a thick-framed square canvas the child
-// paints inside with a square or round brush. A stroke that crosses past the
-// outer edge of the frame is cancelled and Oops is spoken.
+// Module 7 (trace-square) component — a canvas with a black square frame (or
+// ring) the child paints inside with a matching square (or round) brush. A
+// stroke that crosses past the outer edge of the frame is cancelled and Oops
+// is spoken.
 
 // Geometry, expressed as a fraction of the pad size so everything scales
 // together as the responsive canvas resizes.
@@ -74,10 +75,18 @@ export function createTracePad({ brush = 'medium', opacity = 'solid', shape = 's
     ctx.fillRect(0, 0, W, H);
     const out = FRAME_OUTER * W;
     const inn = FRAME_INNER * W;
+    ctx.fillStyle = '#111';
+    if (currentShape === 'round') {
+      // round area: a ring between the outer and inner circles
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, W / 2 - out, 0, Math.PI * 2);
+      ctx.arc(W / 2, H / 2, W / 2 - inn, 0, Math.PI * 2);
+      ctx.fill('evenodd');
+      return;
+    }
     const outSize = W - out * 2;
     const innSize = W - inn * 2;
     // thick black frame = outer rect minus inner rect
-    ctx.fillStyle = '#111';
     ctx.fillRect(out, out, outSize, outSize);
     ctx.fillStyle = '#fff';
     ctx.fillRect(inn, inn, innSize, innSize);
@@ -219,10 +228,14 @@ export function createTracePad({ brush = 'medium', opacity = 'solid', shape = 's
   };
 
   // A brush stamp whose extent crosses past the outer edge of the frame is a
-  // fail. Compare brush edges against the outer-frame inset.
+  // fail. Compare brush edges against the outer-frame inset (for the round
+  // area: the round brush's far edge against the ring's outer circle).
   const isOutOfBounds = (x, y) => {
     const half = (BRUSH * W) / 2;
     const out  = FRAME_OUTER * W;
+    if (currentShape === 'round') {
+      return Math.hypot(x - W / 2, y - H / 2) + half > W / 2 - out;
+    }
     return (
       x - half < out ||
       y - half < out ||
@@ -349,9 +362,12 @@ export function createTracePad({ brush = 'medium', opacity = 'solid', shape = 's
     currentAlpha = OPACITY_PRESETS[mode];
   };
 
-  // Brush shape only affects strokes drawn from now on.
+  // The shape sets both the brush and the area to paint (square frame or
+  // ring); a different area means starting fresh.
   el.setShape = (s) => {
-    if (SHAPES.includes(s)) currentShape = s;
+    if (!SHAPES.includes(s)) return;
+    currentShape = s;
+    el.reset();
   };
 
   // Lazy resize via ResizeObserver so the canvases follow the scene's
