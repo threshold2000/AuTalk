@@ -403,7 +403,7 @@ button {
   50%      { opacity: 0.1; }
 }
 
-/* module 8: handwriting — 1cm grid of 1cm cells with a demo column */
+/* module 8: handwriting — grid of 1.5cm cells with a demo column */
 .practice--writing .center-col {
   overflow: auto;
 }
@@ -412,18 +412,25 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
+  container-type: inline-size;
 }
 .writing-grid {
+  --wgap: 6mm;
+  /* 1.5cm cells, shrunk only when the row would not fit the available width */
+  --wcell: min(1.5cm, calc((100cqi - 4mm - (var(--wg-cols, 11) - 1) * var(--wgap)) / var(--wg-cols, 11)));
   display: grid;
-  grid-template-columns: repeat(var(--wg-cols, 8), 1cm);
-  grid-auto-rows: 1cm;
-  gap: 4mm;
+  grid-template-columns: repeat(var(--wg-cols, 11), var(--wcell));
+  grid-auto-rows: var(--wcell);
+  gap: var(--wgap);
   padding: 2mm;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .wcell {
   position: relative;
-  width: 1cm;
-  height: 1cm;
+  width: var(--wcell);
+  height: var(--wcell);
   border: 1px solid #333;
   background: #fff;
   overflow: hidden;
@@ -432,7 +439,7 @@ button {
 }
 .wcell__demo {
   font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
-  font-size: 0.72cm;
+  font-size: calc(var(--wcell) * 0.72);
   font-weight: 500;
   color: #111;
   line-height: 1;

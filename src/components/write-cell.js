@@ -1,11 +1,15 @@
-// A single 1cm × 1cm writing cell. Two kinds:
+// A single 1.5cm × 1.5cm writing cell. Two kinds:
 //   - demo cell: static character on the left column.
 //   - practice cell: pointer-driven canvas pair (base + preview). A stroke
 //     whose brush edge crosses the cell boundary fails: the stroke tints
 //     red, the cell flashes three times, Oops is spoken, and the whole
 //     cell is wiped (every previously committed stroke included).
 
-const LINE = 2.6; // CSS px — pencil-like stroke thickness for a 1cm cell
+const LINE = 3; // CSS px — pencil-like stroke thickness for a 1.5cm cell
+
+// Once an Apple Pencil has been used, finger/palm touches are ignored so a
+// hand resting on the screen can't start strokes in other cells.
+let penSeen = false;
 
 export function createWriteCell({ demo = null } = {}) {
   const el = document.createElement('div');
@@ -102,23 +106,60 @@ export function createWriteCell({ demo = null } = {}) {
     el.classList.add('wcell--flashing');
     oops();
     if (flashTimer) clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => {
-      el.classList.remove('wcell--flashing');
-      committed = [];
-      replayBase();
+    flashTimer = setTimeout(finishWipe, 720);
+  };
+
+  // The post-fail wipe. Also run early if a new stroke starts mid-flash, so
+  // the wipe can't erase the stroke the child is writing next.
+  const finishWipe = () => {
+    if (flashTimer) { clearTimeout(flashTimer); flashTimer = null; }
+    el.classList.remove('wcell--flashing');
+    committed = [];
+    replayBase();
+    clearPreview();
+  };
+
+  // While a stroke is active, move/up/cancel are heard on window: a pen
+  // lifted just outside the small cell (or an up event that never reaches
+  // the canvas) would otherwise leave the cell stuck as "active" and every
+  // following stroke in it would be ignored.
+  const listen = (on) => {
+    const method = on ? 'addEventListener' : 'removeEventListener';
+    window[method]('pointermove', onMove);
+    window[method]('pointerup', onUp);
+    window[method]('pointercancel', onUp);
+  };
+
+  const endStroke = () => {
+    listen(false);
+    if (!failed) {
+      if (pts.length > 0) {
+        committed.push(pts);
+        replayBase();
+      }
       clearPreview();
-      flashTimer = null;
-    }, 720);
+    }
+    active = false;
+    failed = false;
+    pts = [];
+    activeId = null;
   };
 
   const onDown = (e) => {
-    if (active) return;
+    if (e.pointerType === 'pen') penSeen = true;
+    else if (penSeen && e.pointerType === 'touch') return; // palm resting while writing with a pen
+    if (active) {
+      if (e.pointerId === activeId) return;
+      endStroke(); // previous stroke never got its up event
+    }
+    if (flashTimer) finishWipe();
     e.preventDefault();
     activeId = e.pointerId;
     try { prev.setPointerCapture?.(e.pointerId); } catch (_) {}
     active = true;
     failed = false;
     pts = [];
+    listen(true);
     const [x, y] = toLocal(e);
     pts.push([x, y]);
     const ctx = prev.getContext('2d');
@@ -140,25 +181,13 @@ export function createWriteCell({ demo = null } = {}) {
   const onUp = (e) => {
     if (!active || e.pointerId !== activeId) return;
     try { prev.releasePointerCapture?.(e.pointerId); } catch (_) {}
-    if (!failed) {
-      if (pts.length > 0) {
-        committed.push(pts);
-        replayBase();
-      }
-      clearPreview();
-    }
-    active = false;
-    failed = false;
-    pts = [];
-    activeId = null;
+    endStroke();
   };
 
-  prev.addEventListener('pointerdown',  onDown);
-  prev.addEventListener('pointermove',  onMove);
-  prev.addEventListener('pointerup',    onUp);
-  prev.addEventListener('pointercancel', onUp);
+  prev.addEventListener('pointerdown', onDown);
 
   const reset = () => {
+    listen(false);
     if (flashTimer) { clearTimeout(flashTimer); flashTimer = null; }
     el.classList.remove('wcell--flashing');
     committed = [];

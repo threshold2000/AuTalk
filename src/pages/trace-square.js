@@ -34,9 +34,41 @@ export function renderTraceSquare(root) {
     </div>
   `;
 
+  const state = { opacity: 'solid', brush: 'medium' };
+
   const figSlot = wrap.querySelector('.figure-slot');
-  const pad = createTracePad();
+  const pad = createTracePad({ brush: state.brush, opacity: state.opacity });
   figSlot.appendChild(pad);
+
+  // Left column: two mutually-exclusive groups (opacity, brush size).
+  const leftCol = wrap.querySelector('.left-col');
+  const addGroup = (options, key, apply) => {
+    const btns = {};
+    for (const o of options) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'toggle toggle--block' + (state[key] === o.id ? ' on' : '');
+      b.innerHTML = `<span class="toggle__dot"></span><span>${o.label}</span>`;
+      b.addEventListener('click', () => {
+        if (state[key] === o.id) return;
+        state[key] = o.id;
+        for (const id in btns) btns[id].classList.toggle('on', id === o.id);
+        apply(o.id);
+      });
+      leftCol.appendChild(b);
+      btns[o.id] = b;
+    }
+  };
+  addGroup(
+    [{ id: 'solid', label: '全黑' }, { id: 'translucent', label: '半透明' }],
+    'opacity',
+    (v) => pad.setOpacity(v),
+  );
+  addGroup(
+    [{ id: 'large', label: '大筆刷' }, { id: 'medium', label: '中筆刷' }, { id: 'small', label: '小筆刷' }],
+    'brush',
+    (v) => pad.setBrush(v),
+  );
 
   wrap.querySelector('#back').addEventListener('click', () => {
     location.hash = '#/';
