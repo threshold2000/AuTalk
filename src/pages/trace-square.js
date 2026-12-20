@@ -2,7 +2,7 @@ import { createTracePad } from '../components/trace-pad.js';
 
 export function renderTraceSquare(root) {
   const wrap = document.createElement('div');
-  wrap.className = 'practice';
+  wrap.className = 'practice practice--tracepad';
   wrap.innerHTML = `
     <div class="topbar">
       <button class="topbar__btn" id="back" type="button" aria-label="回首頁">
@@ -22,7 +22,6 @@ export function renderTraceSquare(root) {
         <div class="figure-slot"></div>
       </div>
       <div class="right-col right-col--stack">
-        <div class="shape-group"></div>
         <button class="next-btn" id="clear" type="button">
           <span class="next-btn__label">清空</span>
           <svg class="next-btn__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -41,10 +40,11 @@ export function renderTraceSquare(root) {
   const pad = createTracePad({ brush: state.brush, opacity: state.opacity, shape: state.shape });
   figSlot.appendChild(pad);
 
-  // Mutually-exclusive toggle groups: opacity and brush size on the left,
-  // brush shape on the right above 清空.
-  const leftCol = wrap.querySelector('.left-col');
-  const addGroup = (options, key, apply, container = leftCol) => {
+  // Mutually-exclusive toggle groups, each boxed: opacity and brush size on
+  // the left, brush shape on the right above 清空.
+  const makeGroup = (options, key, apply) => {
+    const box = document.createElement('div');
+    box.className = 'toggle-group';
     const btns = {};
     for (const o of options) {
       const b = document.createElement('button');
@@ -57,25 +57,29 @@ export function renderTraceSquare(root) {
         for (const id in btns) btns[id].classList.toggle('on', id === o.id);
         apply(o.id);
       });
-      container.appendChild(b);
+      box.appendChild(b);
       btns[o.id] = b;
     }
+    return box;
   };
-  addGroup(
-    [{ id: 'solid', label: '全黑' }, { id: 'translucent', label: '半透明' }],
-    'opacity',
-    (v) => pad.setOpacity(v),
+  wrap.querySelector('.left-col').append(
+    makeGroup(
+      [{ id: 'solid', label: '全黑' }, { id: 'translucent', label: '半透明' }],
+      'opacity',
+      (v) => pad.setOpacity(v),
+    ),
+    makeGroup(
+      [{ id: 'large', label: '大筆刷' }, { id: 'medium', label: '中筆刷' }, { id: 'small', label: '小筆刷' }],
+      'brush',
+      (v) => pad.setBrush(v),
+    ),
   );
-  addGroup(
-    [{ id: 'large', label: '大筆刷' }, { id: 'medium', label: '中筆刷' }, { id: 'small', label: '小筆刷' }],
-    'brush',
-    (v) => pad.setBrush(v),
-  );
-  addGroup(
-    [{ id: 'square', label: '方形' }, { id: 'round', label: '圓形' }],
-    'shape',
-    (v) => pad.setShape(v),
-    wrap.querySelector('.shape-group'),
+  wrap.querySelector('.right-col').prepend(
+    makeGroup(
+      [{ id: 'square', label: '方形' }, { id: 'round', label: '圓形' }],
+      'shape',
+      (v) => pad.setShape(v),
+    ),
   );
 
   wrap.querySelector('#back').addEventListener('click', () => {

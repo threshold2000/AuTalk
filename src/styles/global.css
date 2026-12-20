@@ -541,11 +541,38 @@ button {
   flex-direction: column;
   gap: 6vh;
 }
-.shape-group {
+
+/* module 7: side menus size to their labels so the text stays on one line,
+   and each option group is boxed together */
+.practice--tracepad .practice__main {
+  grid-template-columns: max-content 1fr max-content;
+}
+.practice--tracepad .left-col {
+  gap: 4vh;
+}
+/* keep the pad square in portrait too: size it from the smaller side */
+.practice--tracepad .figure-slot {
+  container-type: size;
+}
+.practice--tracepad .scene--tracepad {
+  width: min(92cqw, 92cqh);
+  height: min(92cqw, 92cqh);
+  max-width: none;
+  max-height: none;
+  min-width: 0;
+}
+.toggle-group {
   display: flex;
   flex-direction: column;
-  gap: 2vh;
-  width: 100%;
+  gap: 1.2vh;
+  padding: 1.2vh;
+  border: 2px solid var(--card-border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.6);
+}
+.toggle-group .toggle--block {
+  white-space: nowrap;
+  padding: 1.2vh 1.2vw;
 }
 
 .next-btn {
