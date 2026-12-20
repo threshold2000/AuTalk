@@ -197,6 +197,12 @@ export function createWriteCell({ demo = null } = {}) {
   };
 
   prev.addEventListener('pointerdown', onDown);
+  // iPadOS Scribble (Apple Pencil handwriting recognition) swallows the
+  // pointer events of quick follow-up strokes unless the touch events on the
+  // drawing target are cancelled (WebKit bug 217430).
+  const blockTouch = (e) => { if (e.cancelable) e.preventDefault(); };
+  prev.addEventListener('touchstart', blockTouch, { passive: false });
+  prev.addEventListener('touchmove', blockTouch, { passive: false });
 
   const reset = () => {
     listen(false);
