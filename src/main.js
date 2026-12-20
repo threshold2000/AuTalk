@@ -42,3 +42,24 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
       .catch(() => { /* registration failed — site still works without it */ });
   });
 }
+
+// A home-screen web app is usually resumed from memory rather than reloaded,
+// so a new deploy is never fetched. Whenever the app comes back to the
+// foreground, compare the deployed index.html's entry script (its filename
+// carries the build hash) with the running one and reload if it changed.
+if (import.meta.env.PROD) {
+  const runningEntry = document.querySelector('script[type="module"][src*="assets/"]')?.getAttribute('src');
+  const checkForUpdate = async () => {
+    if (!runningEntry) return;
+    try {
+      const resp = await fetch(`${import.meta.env.BASE_URL}index.html`, { cache: 'no-store' });
+      if (!resp.ok) return;
+      const html = await resp.text();
+      if (html.includes('assets/') && !html.includes(runningEntry)) location.reload();
+    } catch (_) { /* offline — keep running the current build */ }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkForUpdate();
+  });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) checkForUpdate(); });
+}

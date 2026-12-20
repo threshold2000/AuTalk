@@ -5,7 +5,7 @@ const modules = [
   { id: 'who-feeling',    name: '誰的心情',     emoji: '😊', enabled: true },
   { id: 'what-color',     name: '什麼顏色',     emoji: '🎨', enabled: true },
   { id: 'money-count',    name: '算錢幣',       emoji: '💰', enabled: true },
-  { id: 'trace-square',   name: '方框塗色',     emoji: '🖌️', enabled: true },
+  { id: 'trace-square',   name: '塗色練習',     emoji: '🖌️', enabled: true },
   { id: 'handwriting',    name: '寫字練習',     emoji: '✏️', enabled: true },
 ];
 

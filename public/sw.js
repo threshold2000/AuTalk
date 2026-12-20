@@ -31,6 +31,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // The page's update check asks for the live index.html with no-store;
+  // let it go straight to the network instead of the cache.
+  if (req.cache === 'no-store') return;
+
   // Network-first for HTML / navigation
   if (req.mode === 'navigate' || req.destination === 'document') {
     event.respondWith((async () => {
