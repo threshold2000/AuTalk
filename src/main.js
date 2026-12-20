@@ -6,6 +6,7 @@ import { renderWhoFeeling } from './pages/who-feeling.js';
 import { renderWhatColor } from './pages/what-color.js';
 import { renderMoneyCount } from './pages/money-count.js';
 import { renderTraceSquare } from './pages/trace-square.js';
+import { renderHandwriting } from './pages/handwriting.js';
 
 const routes = {
   '': renderHome,
@@ -17,6 +18,7 @@ const routes = {
   '/what-color': renderWhatColor,
   '/money-count': renderMoneyCount,
   '/trace-square': renderTraceSquare,
+  '/handwriting': renderHandwriting,
 };
 
 function route() {

@@ -1,0 +1,220 @@
+// A single 1cm × 1cm writing cell. Two kinds:
+//   - demo cell: static character on the left column.
+//   - practice cell: pointer-driven canvas pair (base + preview). A stroke
+//     whose brush edge crosses the cell boundary fails: the stroke tints
+//     red, the cell flashes three times, Oops is spoken, and the whole
+//     cell is wiped (every previously committed stroke included).
+
+const LINE = 2.6; // CSS px — pencil-like stroke thickness for a 1cm cell
+
+export function createWriteCell({ demo = null } = {}) {
+  const el = document.createElement('div');
+  el.className = 'wcell' + (demo != null ? ' wcell--demo' : '');
+
+  if (demo != null) {
+    const label = document.createElement('div');
+    label.className = 'wcell__demo';
+    label.textContent = demo;
+    el.appendChild(label);
+    return {
+      el,
+      reset: () => {},
+      setDemo: (c) => { label.textContent = c ?? ''; },
+    };
+  }
+
+  const base = document.createElement('canvas');
+  base.className = 'wcell__base';
+  const prev = document.createElement('canvas');
+  prev.className = 'wcell__preview';
+  el.append(base, prev);
+
+  let W = 0, H = 0, dpr = 1;
+  let committed = [];
+  let active = false;
+  let failed = false;
+  let pts = [];
+  let activeId = null;
+  let flashTimer = null;
+
+  const sizeCanvas = (c) => {
+    c.width  = Math.round(W * dpr);
+    c.height = Math.round(H * dpr);
+    c.style.width  = `${W}px`;
+    c.style.height = `${H}px`;
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  };
+
+  const paintStroke = (ctx, stroke, color) => {
+    if (!stroke.length) return;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = LINE;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(stroke[0][0], stroke[0][1]);
+    for (let i = 1; i < stroke.length; i++) ctx.lineTo(stroke[i][0], stroke[i][1]);
+    ctx.stroke();
+    if (stroke.length === 1) {
+      ctx.beginPath();
+      ctx.arc(stroke[0][0], stroke[0][1], LINE / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
+  const replayBase = () => {
+    const ctx = base.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    for (const s of committed) paintStroke(ctx, s, '#000');
+  };
+
+  const clearPreview = () => {
+    const ctx = prev.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+  };
+
+  const outOfBounds = (x, y) => {
+    const half = LINE / 2;
+    return x - half < 0 || y - half < 0 || x + half > W || y + half > H;
+  };
+
+  const toLocal = (e) => {
+    const r = prev.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+
+  const fail = () => {
+    if (failed) return;
+    failed = true;
+    // Tint the whole stroke on the preview red, then blink via CSS class.
+    const ctx = prev.getContext('2d');
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = '#e53935';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    // Re-trigger the flash animation.
+    el.classList.remove('wcell--flashing');
+    void el.offsetWidth;
+    el.classList.add('wcell--flashing');
+    oops();
+    if (flashTimer) clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => {
+      el.classList.remove('wcell--flashing');
+      committed = [];
+      replayBase();
+      clearPreview();
+      flashTimer = null;
+    }, 720);
+  };
+
+  const onDown = (e) => {
+    if (active) return;
+    e.preventDefault();
+    activeId = e.pointerId;
+    try { prev.setPointerCapture?.(e.pointerId); } catch (_) {}
+    active = true;
+    failed = false;
+    pts = [];
+    const [x, y] = toLocal(e);
+    pts.push([x, y]);
+    const ctx = prev.getContext('2d');
+    clearPreview();
+    paintStroke(ctx, pts, '#000');
+    if (outOfBounds(x, y)) fail();
+  };
+
+  const onMove = (e) => {
+    if (!active || failed || e.pointerId !== activeId) return;
+    const [x, y] = toLocal(e);
+    pts.push([x, y]);
+    const ctx = prev.getContext('2d');
+    clearPreview();
+    paintStroke(ctx, pts, '#000');
+    if (outOfBounds(x, y)) fail();
+  };
+
+  const onUp = (e) => {
+    if (!active || e.pointerId !== activeId) return;
+    try { prev.releasePointerCapture?.(e.pointerId); } catch (_) {}
+    if (!failed) {
+      if (pts.length > 0) {
+        committed.push(pts);
+        replayBase();
+      }
+      clearPreview();
+    }
+    active = false;
+    failed = false;
+    pts = [];
+    activeId = null;
+  };
+
+  prev.addEventListener('pointerdown',  onDown);
+  prev.addEventListener('pointermove',  onMove);
+  prev.addEventListener('pointerup',    onUp);
+  prev.addEventListener('pointercancel', onUp);
+
+  const reset = () => {
+    if (flashTimer) { clearTimeout(flashTimer); flashTimer = null; }
+    el.classList.remove('wcell--flashing');
+    committed = [];
+    active = false;
+    failed = false;
+    pts = [];
+    activeId = null;
+    clearPreview();
+    replayBase();
+  };
+
+  const resize = () => {
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    W = rect.width;
+    H = rect.height;
+    dpr = window.devicePixelRatio || 1;
+    sizeCanvas(base);
+    sizeCanvas(prev);
+    replayBase();
+  };
+
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(() => resize());
+    ro.observe(el);
+  }
+  requestAnimationFrame(resize);
+
+  return { el, reset, setDemo: () => {} };
+}
+
+function oops() {
+  try {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance('Oops');
+      u.lang = 'en-US';
+      u.rate = 1.1;
+      u.pitch = 1.2;
+      window.speechSynthesis.speak(u);
+      return;
+    }
+  } catch (_) {}
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ac = new Ctx();
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(520, ac.currentTime);
+    o.frequency.exponentialRampToValueAtTime(220, ac.currentTime + 0.25);
+    g.gain.setValueAtTime(0.0001, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.3, ac.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.28);
+    o.connect(g); g.connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + 0.3);
+  } catch (_) {}
+}

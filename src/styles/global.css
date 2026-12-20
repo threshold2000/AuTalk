@@ -403,6 +403,64 @@ button {
   50%      { opacity: 0.1; }
 }
 
+/* module 8: handwriting — 1cm grid of 1cm cells with a demo column */
+.practice--writing .center-col {
+  overflow: auto;
+}
+.writing-slot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.writing-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--wg-cols, 8), 1cm);
+  grid-auto-rows: 1cm;
+  gap: 4mm;
+  padding: 2mm;
+}
+.wcell {
+  position: relative;
+  width: 1cm;
+  height: 1cm;
+  border: 1px solid #333;
+  background: #fff;
+  overflow: hidden;
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+.wcell__demo {
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  font-size: 0.72cm;
+  font-weight: 500;
+  color: #111;
+  line-height: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+.wcell__base,
+.wcell__preview {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.wcell__preview {
+  touch-action: none;
+  cursor: crosshair;
+}
+.wcell--flashing .wcell__preview {
+  animation: wcell-preview-flash 0.22s steps(1) 3;
+}
+@keyframes wcell-preview-flash {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.15; }
+}
+
 /* module 3: count of foods tiled in a flex-wrap grid */
 .scene__count-grid {
   position: absolute;

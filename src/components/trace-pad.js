@@ -50,48 +50,63 @@ export function createTracePad() {
     ctx.fillRect(inn, inn, innSize, innSize);
   };
 
-  // Visible stamp for the live stroke: black square with a gray border so the
-  // child can see where the brush is while they drag.
-  const stampBrush = (ctx, x, y) => {
-    const b   = BRUSH * W;
-    const br  = BORDER * W;
-    const half = b / 2;
-    ctx.fillStyle = '#9aa0a6';
-    ctx.fillRect(x - half - br, y - half - br, b + br * 2, b + br * 2);
-    ctx.fillStyle = '#000';
-    ctx.fillRect(x - half, y - half, b, b);
-  };
-
-  // Solid stamp for committed paint: no gray border, just black.
-  const stampSolid = (ctx, x, y) => {
-    const b   = BRUSH * W;
-    const half = b / 2;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(x - half, y - half, b, b);
-  };
-
-  const drawSegment = (ctx, x0, y0, x1, y1, stamper) => {
+  // Interpolate a stroke's user-recorded points into evenly spaced stamp
+  // positions so the trail reads as a continuous band.
+  const stampPath = (strokePts) => {
+    if (!strokePts.length) return [];
     const b = BRUSH * W;
     const step = Math.max(1, b * 0.25);
-    const dx = x1 - x0, dy = y1 - y0;
-    const dist = Math.hypot(dx, dy);
-    const n = Math.max(1, Math.ceil(dist / step));
-    for (let i = 1; i <= n; i++) {
-      const t = i / n;
-      stamper(ctx, x0 + dx * t, y0 + dy * t);
+    const out = [strokePts[0]];
+    for (let i = 1; i < strokePts.length; i++) {
+      const [x0, y0] = strokePts[i - 1];
+      const [x1, y1] = strokePts[i];
+      const dx = x1 - x0, dy = y1 - y0;
+      const dist = Math.hypot(dx, dy);
+      const n = Math.max(1, Math.ceil(dist / step));
+      for (let k = 1; k <= n; k++) {
+        const t = k / n;
+        out.push([x0 + dx * t, y0 + dy * t]);
+      }
+    }
+    return out;
+  };
+
+  // Live brush trail on the preview canvas: black band with a gray edge.
+  // Two passes — all gray first, then black on top — so the black inner
+  // never gets overwritten by a later stamp's gray outer rectangle.
+  const renderBrushTrail = (ctx, strokePts) => {
+    ctx.clearRect(0, 0, W, H);
+    const path = stampPath(strokePts);
+    if (!path.length) return;
+    const b = BRUSH * W;
+    const br = BORDER * W;
+    const outerHalf = b / 2 + br;
+    const innerHalf = b / 2;
+    ctx.fillStyle = '#9aa0a6';
+    for (const [x, y] of path) {
+      ctx.fillRect(x - outerHalf, y - outerHalf, outerHalf * 2, outerHalf * 2);
+    }
+    ctx.fillStyle = '#000';
+    for (const [x, y] of path) {
+      ctx.fillRect(x - innerHalf, y - innerHalf, innerHalf * 2, innerHalf * 2);
+    }
+  };
+
+  // Committed paint on the base canvas: pure black band, no gray edge.
+  const paintCommittedStroke = (ctx, strokePts) => {
+    const path = stampPath(strokePts);
+    if (!path.length) return;
+    const half = (BRUSH * W) / 2;
+    ctx.fillStyle = '#000';
+    for (const [x, y] of path) {
+      ctx.fillRect(x - half, y - half, half * 2, half * 2);
     }
   };
 
   const replayCommitted = () => {
     const ctx = base.getContext('2d');
     drawFrame(ctx);
-    for (const stroke of committed) {
-      if (!stroke.length) continue;
-      stampSolid(ctx, stroke[0][0], stroke[0][1]);
-      for (let i = 1; i < stroke.length; i++) {
-        drawSegment(ctx, stroke[i - 1][0], stroke[i - 1][1], stroke[i][0], stroke[i][1], stampSolid);
-      }
-    }
+    for (const stroke of committed) paintCommittedStroke(ctx, stroke);
   };
 
   const resize = () => {
@@ -146,9 +161,8 @@ export function createTracePad() {
     lastX = x; lastY = y;
     const ctx = prev.getContext('2d');
     prev.classList.remove('tracepad__preview--flash');
-    clearPreview();
-    stampBrush(ctx, x, y);
     pts.push([x, y]);
+    renderBrushTrail(ctx, pts);
     if (isOutOfBounds(x, y)) fail();
   };
 
@@ -156,8 +170,8 @@ export function createTracePad() {
     if (!active || failed || e.pointerId !== activePointerId) return;
     const [x, y] = toLocal(e);
     const ctx = prev.getContext('2d');
-    drawSegment(ctx, lastX, lastY, x, y, stampBrush);
     pts.push([x, y]);
+    renderBrushTrail(ctx, pts);
     if (isOutOfBounds(x, y)) {
       fail();
       return;
