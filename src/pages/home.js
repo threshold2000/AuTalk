@@ -13,9 +13,14 @@ export function renderHome(root) {
   const wrap = document.createElement('div');
   wrap.className = 'home';
   wrap.innerHTML = `
-    <h1 class="home__title">語言練習</h1>
+    <div class="home__header">
+      <h1 class="home__title">語言練習</h1>
+      <span class="home__version">v${__APP_VERSION__}</span>
+    </div>
     <div class="home__grid"></div>
   `;
+  const builtAt = new Date(__APP_BUILD_TIME__).toLocaleString('zh-TW', { hour12: false });
+  wrap.querySelector('.home__version').title = `${__APP_COMMIT__} · ${builtAt}`;
   const grid = wrap.querySelector('.home__grid');
 
   modules.forEach((m) => {

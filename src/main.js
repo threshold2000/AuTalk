@@ -43,10 +43,11 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   });
 }
 
-// A home-screen web app is usually resumed from memory rather than reloaded,
+// A home-screen web app or a long-open tab keeps running the build it loaded,
 // so a new deploy is never fetched. Whenever the app comes back to the
-// foreground, compare the deployed index.html's entry script (its filename
-// carries the build hash) with the running one and reload if it changed.
+// foreground or moves to another page, compare the deployed index.html's
+// entry script (its filename carries the build hash) with the running one
+// and reload if it changed.
 if (import.meta.env.PROD) {
   const runningEntry = document.querySelector('script[type="module"][src*="assets/"]')?.getAttribute('src');
   const checkForUpdate = async () => {
@@ -62,4 +63,5 @@ if (import.meta.env.PROD) {
     if (document.visibilityState === 'visible') checkForUpdate();
   });
   window.addEventListener('pageshow', (e) => { if (e.persisted) checkForUpdate(); });
+  window.addEventListener('hashchange', checkForUpdate);
 }

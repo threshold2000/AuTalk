@@ -62,10 +62,23 @@ button {
   overflow: hidden;
 }
 
+.home__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2vw;
+}
+
 .home__title {
   font-size: clamp(24px, 4.5vh, 44px);
   font-weight: 700;
   margin: 0;
+}
+
+.home__version {
+  font-size: clamp(12px, 1.8vh, 16px);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .home__grid {
