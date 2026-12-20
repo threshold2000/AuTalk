@@ -404,6 +404,11 @@ button {
 }
 
 /* module 8: handwriting — grid of 1.5cm cells with a demo column */
+.practice--writing .practice__main {
+  /* left menu sizes to its horizontal labels; right column stays narrow so
+     the 11-column grid keeps its full cell size */
+  grid-template-columns: max-content 1fr minmax(60px, 7%);
+}
 .practice--writing .center-col {
   overflow: auto;
 }

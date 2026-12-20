@@ -67,7 +67,9 @@ export function renderHandwriting(root) {
   };
   refresh();
 
-  const leftCol = wrap.querySelector('.left-col');
+  const modeGroup = document.createElement('div');
+  modeGroup.className = 'toggle-group';
+  wrap.querySelector('.left-col').appendChild(modeGroup);
   const modeBtns = {};
   for (const m of MODES) {
     const b = document.createElement('button');
@@ -80,7 +82,7 @@ export function renderHandwriting(root) {
       for (const id in modeBtns) modeBtns[id].classList.toggle('on', id === state.mode);
       refresh();
     });
-    leftCol.appendChild(b);
+    modeGroup.appendChild(b);
     modeBtns[m.id] = b;
   }
 
