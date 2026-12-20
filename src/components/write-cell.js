@@ -4,14 +4,22 @@
 //     whose brush edge crosses the cell boundary fails: the stroke tints
 //     red, the cell flashes three times, Oops is spoken, and the whole
 //     cell is wiped (every previously committed stroke included).
+//     Shortly after the pen lifts, the ink is compared with the row's
+//     character; once it looks like it, the cell turns light green and
+//     takes no more strokes.
+
+import { judgeInk } from './glyph-match.js';
 
 const LINE = 3; // CSS px — pencil-like stroke thickness for a 1.5cm cell
+// Judge only once the pen has rested this long, so a character is not
+// judged (and passed) halfway while the next stroke is on its way.
+const JUDGE_DELAY = 900;
 
 // Once an Apple Pencil has been used, finger/palm touches are ignored so a
 // hand resting on the screen can't start strokes in other cells.
 let penSeen = false;
 
-export function createWriteCell({ demo = null } = {}) {
+export function createWriteCell({ demo = null, onSolved = null } = {}) {
   const el = document.createElement('div');
   el.className = 'wcell' + (demo != null ? ' wcell--demo' : '');
 
@@ -40,6 +48,29 @@ export function createWriteCell({ demo = null } = {}) {
   let pts = [];
   let activeId = null;
   let flashTimer = null;
+  // What this cell should look like: the row's character and the practice
+  // set it is ranked against.
+  let target = null;
+  let pool = [];
+  let solved = false;
+  let judgeTimer = null;
+
+  const cancelJudge = () => {
+    if (judgeTimer) { clearTimeout(judgeTimer); judgeTimer = null; }
+  };
+  const scheduleJudge = () => {
+    cancelJudge();
+    if (!target || solved || !committed.length) return;
+    judgeTimer = setTimeout(() => {
+      judgeTimer = null;
+      if (solved || active || !committed.length) return;
+      if (judgeInk(committed, target, pool, Math.min(W, H)).ok) {
+        solved = true;
+        el.classList.add('wcell--done');
+        onSolved?.();
+      }
+    }, JUDGE_DELAY);
+  };
 
   const sizeCanvas = (c) => {
     c.width  = Math.round(W * dpr);
@@ -130,6 +161,7 @@ export function createWriteCell({ demo = null } = {}) {
   // the wipe can't erase the stroke the child is writing next.
   const finishWipe = () => {
     if (flashTimer) { clearTimeout(flashTimer); flashTimer = null; }
+    cancelJudge();
     el.classList.remove('wcell--flashing');
     committed = [];
     replayBase();
@@ -153,6 +185,7 @@ export function createWriteCell({ demo = null } = {}) {
       if (pts.length > 0) {
         committed.push(pts);
         replayBase();
+        scheduleJudge();
       }
       clearPreview();
     }
@@ -165,6 +198,9 @@ export function createWriteCell({ demo = null } = {}) {
   const onDown = (e) => {
     if (e.pointerType === 'pen') penSeen = true;
     else if (penSeen && e.pointerType === 'touch') return; // palm resting while writing with a pen
+    if (solved) return; // passed: locked
+    if (!W) resize(); // touched before the first layout pass sized the canvases
+    cancelJudge();
     // A new contact means the previous one is over, even if its up event
     // never arrived (the pen's pointerId may be reused between strokes).
     if (active) endStroke();
@@ -207,7 +243,9 @@ export function createWriteCell({ demo = null } = {}) {
   const reset = () => {
     listen(false);
     if (flashTimer) { clearTimeout(flashTimer); flashTimer = null; }
-    el.classList.remove('wcell--flashing');
+    cancelJudge();
+    solved = false;
+    el.classList.remove('wcell--flashing', 'wcell--done');
     committed = [];
     active = false;
     failed = false;
@@ -234,7 +272,12 @@ export function createWriteCell({ demo = null } = {}) {
   }
   requestAnimationFrame(resize);
 
-  return { el, reset, setDemo: () => {} };
+  const setTarget = (char, charPool) => {
+    target = char || null;
+    pool = charPool || [];
+  };
+
+  return { el, reset, setTarget, setDemo: () => {} };
 }
 
 function oops() {

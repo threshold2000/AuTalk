@@ -1,15 +1,18 @@
 import { createWritingGrid } from '../components/writing-grid.js';
-import { DIGITS, LETTERS, CHINESE } from '../data/handwriting-chars.js';
+import { showReward, clearReward } from '../components/reward.js';
+import { DIGITS, LETTERS, LOWER_LETTERS, CHINESE } from '../data/handwriting-chars.js';
 
 const MODES = [
   { id: 'digits',  label: '數字' },
-  { id: 'letters', label: '英文' },
+  { id: 'upper',   label: '大寫' },
+  { id: 'lower',   label: '小寫' },
   { id: 'chinese', label: '中文' },
 ];
 
 function pool(mode) {
-  if (mode === 'digits')  return DIGITS;
-  if (mode === 'letters') return LETTERS;
+  if (mode === 'digits') return DIGITS;
+  if (mode === 'upper')  return LETTERS;
+  if (mode === 'lower')  return LOWER_LETTERS;
   return CHINESE;
 }
 
@@ -57,13 +60,32 @@ export function renderHandwriting(root) {
     </div>
   `;
 
-  const grid = createWritingGrid({ cols: 9, rows: 6 });
-  wrap.querySelector('.writing-slot').appendChild(grid.el);
+  // Every practice cell written well (green) → 過關: reward until 下一組.
+  const slot = wrap.querySelector('.writing-slot');
+  let solvedCount = 0;
+  const grid = createWritingGrid({
+    cols: 9,
+    rows: 6,
+    onSolved: () => {
+      solvedCount++;
+      if (solvedCount === grid.practiceCells.length) showReward(slot);
+    },
+  });
+  slot.appendChild(grid.el);
 
   const refresh = () => {
-    const demos = pickDemos(state.mode, grid.demoCells.length);
-    grid.demoCells.forEach((cell, i) => cell.setDemo(demos[i] ?? ''));
-    grid.practiceCells.forEach((cell) => cell.reset());
+    clearReward(slot);
+    solvedCount = 0;
+    const charPool = pool(state.mode);
+    const demos = pickDemos(state.mode, grid.rows.length);
+    grid.rows.forEach((row, i) => {
+      const ch = demos[i] ?? '';
+      row.demo.setDemo(ch);
+      for (const cell of row.cells) {
+        cell.reset();
+        cell.setTarget(ch, charPool);
+      }
+    });
   };
   refresh();
 

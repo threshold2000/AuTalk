@@ -416,8 +416,9 @@ button {
   50%      { opacity: 0.1; }
 }
 
-/* reward when the area is fully painted: confetti burst + "太棒了！" badge */
-.tracepad__reward {
+/* reward overlay (塗色練習 / 寫字練習): "太棒了！" badge + repeating confetti
+   bursts; stays until 清空 / 下一組 */
+.reward {
   position: absolute;
   inset: 0;
   z-index: 5;
@@ -427,7 +428,7 @@ button {
   overflow: hidden;
   pointer-events: none;
 }
-.tracepad__confetti {
+.reward__confetti {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -435,14 +436,14 @@ button {
   height: 20px;
   border-radius: 3px;
   opacity: 0;
-  animation: tracepad-confetti 2.4s cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+  animation: reward-confetti 2.4s cubic-bezier(0.15, 0.7, 0.3, 1) infinite;
 }
-@keyframes tracepad-confetti {
+@keyframes reward-confetti {
   0%   { transform: translate(-50%, -50%) rotate(0deg) scale(0.4); opacity: 1; }
   75%  { opacity: 1; }
   100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(1); opacity: 0; }
 }
-.tracepad__badge {
+.reward__badge {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -455,21 +456,19 @@ button {
   color: var(--accent);
   font-size: clamp(28px, 6vh, 56px);
   font-weight: 800;
-  animation: tracepad-badge 3.2s ease-out forwards;
+  animation: reward-badge 0.8s ease-out both;
 }
-.tracepad__star {
+.reward__star {
   font-size: 1.8em;
   line-height: 1;
-  animation: tracepad-star 0.6s ease-in-out infinite alternate;
+  animation: reward-star 0.6s ease-in-out infinite alternate;
 }
-@keyframes tracepad-badge {
+@keyframes reward-badge {
   0%   { transform: scale(0.2); opacity: 0; }
-  12%  { transform: scale(1.15); opacity: 1; }
-  22%  { transform: scale(1); }
-  85%  { transform: scale(1); opacity: 1; }
-  100% { transform: scale(1.08); opacity: 0; }
+  50%  { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
 }
-@keyframes tracepad-star {
+@keyframes reward-star {
   from { transform: rotate(-12deg) scale(1); }
   to   { transform: rotate(12deg) scale(1.15); }
 }
@@ -485,6 +484,7 @@ button {
   overflow: auto;
 }
 .writing-slot {
+  position: relative;
   width: 100%;
   display: flex;
   align-items: center;
@@ -513,6 +513,14 @@ button {
   overflow: hidden;
   border-radius: 2px;
   box-sizing: border-box;
+  transition: background-color 0.3s;
+}
+/* written well enough: light green and locked */
+.wcell--done {
+  background: #c8f2c4;
+}
+.wcell--done .wcell__preview {
+  cursor: default;
 }
 .wcell__demo {
   font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
