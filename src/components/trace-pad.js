@@ -14,7 +14,7 @@ const OPACITY_PRESETS = {
   translucent: 0.25, // paint accumulates additively: 4 overlapping strokes = full black
 };
 const FRAME_MIDLINE = 0.15;      // frame sits centred on this inset
-const BORDER_RATIO  = 0.11;      // gray-edge width = brush side × this
+const BRUSH_EDGE_PX = 1;         // gray outline of the live brush, inside its footprint
 
 export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
   const el = document.createElement('div');
@@ -36,13 +36,11 @@ export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
   let committed = [];
 
   let BRUSH  = BRUSH_PRESETS[brush] ?? BRUSH_PRESETS.medium;
-  let BORDER = BRUSH * BORDER_RATIO;
-  // Frame thickness tracks the brush: thickness = brush / 8, centred on
+  // Frame thickness tracks the brush: thickness = brush / 5, centred on
   // FRAME_MIDLINE so the frame always sits at the same visual depth.
   let FRAME_OUTER, FRAME_INNER;
   const recomputeFrame = () => {
-    BORDER = BRUSH * BORDER_RATIO;
-    const t = BRUSH / 8;
+    const t = BRUSH / 5;
     FRAME_OUTER = FRAME_MIDLINE - t / 2;
     FRAME_INNER = FRAME_MIDLINE + t / 2;
   };
@@ -104,17 +102,23 @@ export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
     return out;
   };
 
-  // Render one stroke at full opacity onto the scratch canvas. With a border
-  // the band is drawn in two passes — all gray first, then black on top — so
-  // a later stamp's gray never covers an earlier stamp's black.
+  // Render one stroke at full opacity onto the scratch canvas, covering the
+  // brush's whole footprint. With a border the band is drawn in two passes —
+  // the full footprint gray first, then black inset by the 1px edge — so a
+  // later stamp's gray never covers an earlier stamp's black. Without a
+  // border (committed paint) the whole footprint is black.
   const paintStrokeOffscreen = (strokePts, withBorder) => {
     const ctx = offscreen.getContext('2d');
     ctx.clearRect(0, 0, W, H);
-    const path = stampPath(strokePts);
+    // Stamps are snapped to whole device pixels so the 1px edge stays crisp
+    // instead of smearing into anti-aliased gray.
+    const snap = (v) => Math.round(v * dpr) / dpr;
+    const path = stampPath(strokePts).map(([x, y]) => [snap(x), snap(y)]);
     if (!path.length) return false;
-    const innerHalf = (BRUSH * W) / 2;
+    const outerHalf = snap((BRUSH * W) / 2);
+    let innerHalf = outerHalf;
     if (withBorder) {
-      const outerHalf = innerHalf + BORDER * W;
+      innerHalf = outerHalf - BRUSH_EDGE_PX;
       ctx.fillStyle = '#9aa0a6';
       for (const [x, y] of path) {
         ctx.fillRect(x - outerHalf, y - outerHalf, outerHalf * 2, outerHalf * 2);
@@ -127,10 +131,14 @@ export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
     return true;
   };
 
+  // Copy one same-sized canvas onto another pixel for pixel. Drawing at W×H
+  // would rescale slightly (the backing store is W×dpr rounded) and blur edges.
+  const copyLayer = (ctx, src) => ctx.drawImage(src, 0, 0, src.width / dpr, src.height / dpr);
+
   const blitOffscreen = (ctx, alpha) => {
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.drawImage(offscreen, 0, 0, W, H);
+    copyLayer(ctx, offscreen);
     ctx.restore();
   };
 
@@ -141,9 +149,9 @@ export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
     if (paintStrokeOffscreen(strokePts, true)) blitOffscreen(ctx, currentAlpha);
   };
 
-  // Committed paint: each stroke is a black band (no gray edge) at the alpha
-  // it was drawn with, added onto the paint layer, which then goes over the
-  // frame.
+  // Committed paint: each stroke is black over the brush's whole footprint
+  // (where the gray edge was too) at the alpha it was drawn with, added onto
+  // the paint layer, which then goes over the frame.
   const replayCommitted = () => {
     const ctx = base.getContext('2d');
     drawFrame(ctx);
@@ -154,10 +162,10 @@ export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
     for (const stroke of committed) {
       if (!paintStrokeOffscreen(stroke.pts, false)) continue;
       lctx.globalAlpha = stroke.alpha;
-      lctx.drawImage(offscreen, 0, 0, W, H);
+      copyLayer(lctx, offscreen);
     }
     lctx.restore();
-    ctx.drawImage(paintLayer, 0, 0, W, H);
+    copyLayer(ctx, paintLayer);
   };
 
   const resize = () => {
