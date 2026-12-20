@@ -404,9 +404,10 @@ button {
 }
 
 /* module 8: handwriting — grid of 1.5cm cells with a demo column */
-.practice--writing .practice__main {
+.practice--writing .practice__main,
+.practice--money .practice__main {
   /* left menu sizes to its horizontal labels; right column stays narrow so
-     the 11-column grid keeps its full cell size */
+     the centre content keeps its size */
   grid-template-columns: max-content 1fr minmax(60px, 7%);
 }
 .practice--writing .center-col {
@@ -422,9 +423,9 @@ button {
 .writing-grid {
   --wgap: 6mm;
   /* 1.5cm cells, shrunk only when the row would not fit the available width */
-  --wcell: min(1.5cm, calc((100cqi - 4mm - (var(--wg-cols, 11) - 1) * var(--wgap)) / var(--wg-cols, 11)));
+  --wcell: min(1.5cm, calc((100cqi - 4mm - (var(--wg-cols, 9) - 1) * var(--wgap)) / var(--wg-cols, 9)));
   display: grid;
-  grid-template-columns: repeat(var(--wg-cols, 11), var(--wcell));
+  grid-template-columns: repeat(var(--wg-cols, 9), var(--wcell));
   grid-auto-rows: var(--wcell);
   gap: var(--wgap);
   padding: 2mm;

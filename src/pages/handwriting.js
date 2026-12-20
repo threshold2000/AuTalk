@@ -57,7 +57,7 @@ export function renderHandwriting(root) {
     </div>
   `;
 
-  const grid = createWritingGrid({ cols: 11, rows: 5 });
+  const grid = createWritingGrid({ cols: 9, rows: 6 });
   wrap.querySelector('.writing-slot').appendChild(grid.el);
 
   const refresh = () => {

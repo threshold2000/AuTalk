@@ -1,6 +1,6 @@
 import { createWriteCell } from './write-cell.js';
 
-export function createWritingGrid({ cols = 11, rows = 5 } = {}) {
+export function createWritingGrid({ cols = 9, rows = 6 } = {}) {
   const el = document.createElement('div');
   el.className = 'writing-grid';
   el.style.setProperty('--wg-cols', cols);

@@ -45,7 +45,7 @@ export function renderMoneyCount(root) {
   state.coins = rollCoins({ allowTen: state.allowTen, over20: state.over20 });
 
   const wrap = document.createElement('div');
-  wrap.className = 'practice';
+  wrap.className = 'practice practice--money';
   wrap.innerHTML = `
     <div class="topbar">
       <button class="topbar__btn" id="back" type="button" aria-label="回首頁">
@@ -99,7 +99,10 @@ export function renderMoneyCount(root) {
   tenToggle.className = 'toggle toggle--block';
   tenToggle.type = 'button';
   tenToggle.innerHTML = `<span class="toggle__dot"></span><span>有 10 元</span>`;
-  leftCol.append(over20Toggle, tenToggle);
+  const coinGroup = document.createElement('div');
+  coinGroup.className = 'toggle-group';
+  coinGroup.append(over20Toggle, tenToggle);
+  leftCol.append(coinGroup);
 
   const figSlot = wrap.querySelector('.figure-slot');
   const fig = createCoinFigure(state.coins);
