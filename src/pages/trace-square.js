@@ -21,7 +21,8 @@ export function renderTraceSquare(root) {
       <div class="center-col">
         <div class="figure-slot"></div>
       </div>
-      <div class="right-col">
+      <div class="right-col right-col--stack">
+        <div class="shape-group"></div>
         <button class="next-btn" id="clear" type="button">
           <span class="next-btn__label">清空</span>
           <svg class="next-btn__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -34,15 +35,16 @@ export function renderTraceSquare(root) {
     </div>
   `;
 
-  const state = { opacity: 'solid', brush: 'medium' };
+  const state = { opacity: 'solid', brush: 'medium', shape: 'square' };
 
   const figSlot = wrap.querySelector('.figure-slot');
-  const pad = createTracePad({ brush: state.brush, opacity: state.opacity });
+  const pad = createTracePad({ brush: state.brush, opacity: state.opacity, shape: state.shape });
   figSlot.appendChild(pad);
 
-  // Left column: two mutually-exclusive groups (opacity, brush size).
+  // Mutually-exclusive toggle groups: opacity and brush size on the left,
+  // brush shape on the right above 清空.
   const leftCol = wrap.querySelector('.left-col');
-  const addGroup = (options, key, apply) => {
+  const addGroup = (options, key, apply, container = leftCol) => {
     const btns = {};
     for (const o of options) {
       const b = document.createElement('button');
@@ -55,7 +57,7 @@ export function renderTraceSquare(root) {
         for (const id in btns) btns[id].classList.toggle('on', id === o.id);
         apply(o.id);
       });
-      leftCol.appendChild(b);
+      container.appendChild(b);
       btns[o.id] = b;
     }
   };
@@ -68,6 +70,12 @@ export function renderTraceSquare(root) {
     [{ id: 'large', label: '大筆刷' }, { id: 'medium', label: '中筆刷' }, { id: 'small', label: '小筆刷' }],
     'brush',
     (v) => pad.setBrush(v),
+  );
+  addGroup(
+    [{ id: 'square', label: '方形' }, { id: 'round', label: '圓形' }],
+    'shape',
+    (v) => pad.setShape(v),
+    wrap.querySelector('.shape-group'),
   );
 
   wrap.querySelector('#back').addEventListener('click', () => {

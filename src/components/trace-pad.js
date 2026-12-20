@@ -1,6 +1,6 @@
 // Module 7 (trace-square) component — a thick-framed square canvas the child
-// paints inside with a square brush. A stroke that crosses past the outer
-// edge of the frame is cancelled and Oops is spoken.
+// paints inside with a square or round brush. A stroke that crosses past the
+// outer edge of the frame is cancelled and Oops is spoken.
 
 // Geometry, expressed as a fraction of the pad size so everything scales
 // together as the responsive canvas resizes.
@@ -15,8 +15,9 @@ const OPACITY_PRESETS = {
 };
 const FRAME_MIDLINE = 0.15;      // frame sits centred on this inset
 const BRUSH_EDGE_PX = 1;         // gray outline of the live brush, inside its footprint
+const SHAPES = ['square', 'round'];
 
-export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
+export function createTracePad({ brush = 'medium', opacity = 'solid', shape = 'square' } = {}) {
   const el = document.createElement('div');
   el.className = 'scene scene--tracepad';
   el.innerHTML = `
@@ -30,9 +31,9 @@ export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
   const prev = el.querySelector('.tracepad__preview');
 
   let W = 0, H = 0, dpr = 1;
-  // Committed strokes: { pts: [[x,y], …], alpha }. Each stroke paints at the
-  // alpha it had when it was drawn, so toggling the opacity mode later leaves
-  // older strokes alone and only affects fresh ones.
+  // Committed strokes: { pts: [[x,y], …], alpha, shape }. Each stroke paints
+  // with the alpha and brush shape it had when it was drawn, so toggling them
+  // later leaves older strokes alone and only affects fresh ones.
   let committed = [];
 
   let BRUSH  = BRUSH_PRESETS[brush] ?? BRUSH_PRESETS.medium;
@@ -47,6 +48,7 @@ export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
   recomputeFrame();
 
   let currentAlpha = OPACITY_PRESETS[opacity] ?? OPACITY_PRESETS.solid;
+  let currentShape = SHAPES.includes(shape) ? shape : 'square';
 
   // Scratch canvas used to render one stroke at full opacity before blitting
   // it onto the destination at the desired alpha — stamps overlap heavily, so
@@ -102,14 +104,49 @@ export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
     return out;
   };
 
+  // Round brush: the swept area of a disc is the path stroked with round caps
+  // and joins at the brush diameter (plus a disc at the start, so a single tap
+  // still paints a dot).
+  const paintRoundOffscreen = (ctx, strokePts, withBorder) => {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const sweep = (radius, color) => {
+      ctx.fillStyle = color;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = radius * 2;
+      const [x0, y0] = strokePts[0];
+      ctx.beginPath();
+      ctx.arc(x0, y0, radius, 0, Math.PI * 2);
+      ctx.fill();
+      if (strokePts.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        for (let i = 1; i < strokePts.length; i++) ctx.lineTo(strokePts[i][0], strokePts[i][1]);
+        ctx.stroke();
+      }
+    };
+    const outerR = (BRUSH * W) / 2;
+    if (withBorder) {
+      sweep(outerR, '#9aa0a6');
+      sweep(outerR - BRUSH_EDGE_PX, '#000');
+    } else {
+      sweep(outerR, '#000');
+    }
+  };
+
   // Render one stroke at full opacity onto the scratch canvas, covering the
   // brush's whole footprint. With a border the band is drawn in two passes —
   // the full footprint gray first, then black inset by the 1px edge — so a
   // later stamp's gray never covers an earlier stamp's black. Without a
   // border (committed paint) the whole footprint is black.
-  const paintStrokeOffscreen = (strokePts, withBorder) => {
+  const paintStrokeOffscreen = (strokePts, withBorder, shape) => {
     const ctx = offscreen.getContext('2d');
     ctx.clearRect(0, 0, W, H);
+    if (!strokePts.length) return false;
+    if (shape === 'round') {
+      paintRoundOffscreen(ctx, strokePts, withBorder);
+      return true;
+    }
     // Stamps are snapped to whole device pixels so the 1px edge stays crisp
     // instead of smearing into anti-aliased gray.
     const snap = (v) => Math.round(v * dpr) / dpr;
@@ -146,7 +183,7 @@ export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
   // the current opacity so the child sees what the stroke will commit as.
   const renderBrushTrail = (ctx, strokePts) => {
     ctx.clearRect(0, 0, W, H);
-    if (paintStrokeOffscreen(strokePts, true)) blitOffscreen(ctx, currentAlpha);
+    if (paintStrokeOffscreen(strokePts, true, currentShape)) blitOffscreen(ctx, currentAlpha);
   };
 
   // Committed paint: each stroke is black over the brush's whole footprint
@@ -160,7 +197,7 @@ export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
     lctx.save();
     lctx.globalCompositeOperation = 'lighter';
     for (const stroke of committed) {
-      if (!paintStrokeOffscreen(stroke.pts, false)) continue;
+      if (!paintStrokeOffscreen(stroke.pts, false, stroke.shape)) continue;
       lctx.globalAlpha = stroke.alpha;
       copyLayer(lctx, offscreen);
     }
@@ -247,7 +284,7 @@ export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
       // fail() owns the preview — its flash timeout will clear it.
     } else {
       if (pts.length) {
-        committed.push({ pts, alpha: currentAlpha });
+        committed.push({ pts, alpha: currentAlpha, shape: currentShape });
         replayCommitted();
       }
       clearPreview();
@@ -310,6 +347,11 @@ export function createTracePad({ brush = 'medium', opacity = 'solid' } = {}) {
   el.setOpacity = (mode) => {
     if (!(mode in OPACITY_PRESETS)) return;
     currentAlpha = OPACITY_PRESETS[mode];
+  };
+
+  // Brush shape only affects strokes drawn from now on.
+  el.setShape = (s) => {
+    if (SHAPES.includes(s)) currentShape = s;
   };
 
   // Lazy resize via ResizeObserver so the canvases follow the scene's

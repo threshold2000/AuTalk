@@ -537,6 +537,16 @@ button {
   align-items: center;
   justify-content: center;
 }
+.right-col--stack {
+  flex-direction: column;
+  gap: 6vh;
+}
+.shape-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2vh;
+  width: 100%;
+}
 
 .next-btn {
   display: flex;
