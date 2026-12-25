@@ -8,7 +8,8 @@ import { showReward, clearReward } from './reward.js';
 
 const DOTS = 50;
 const HOLE_RATIO = 5;     // hole diameter / dot diameter
-const PUSHER_RATIO = 2.5; // pusher side / dot diameter
+const PUSHER_RATIO = 1.6; // pusher side / dot diameter
+const SPREAD = 0.6;       // dots start in the middle 60% (each way) of the area left of the hole
 const FRICTION = 5;       // 1/s — how fast a shaken dot slows down
 const FALL_MS = 350;
 
@@ -29,7 +30,7 @@ export function createPushBoard() {
   let pointerId = null;
   let won = false;
 
-  const half = () => r * PUSHER_RATIO; // half the pusher side (side = 2.5 × 2r)
+  const half = () => r * PUSHER_RATIO; // half the pusher side (side = PUSHER_RATIO × 2r)
 
   const layout = () => {
     r = Math.min(W, H) / 40;
@@ -40,19 +41,23 @@ export function createPushBoard() {
 
   const scatter = () => {
     dots = [];
+    const right = hole.x - hole.r - 2 * r; // the area left of the hole
+    const hw = (right * SPREAD) / 2, hh = (H * SPREAD) / 2;
+    const cx = right / 2, cy = H / 2;
     for (let i = 0; i < DOTS; i++) {
-      let x = 0, y = 0;
-      for (let tries = 0; tries < 400; tries++) {
-        x = r + Math.random() * (W - 2 * r);
-        y = r + Math.random() * (H - 2 * r);
-        const clearOfHole = Math.hypot(x - hole.x, y - hole.y) > hole.r + 3 * r;
-        const clearOfDots = dots.every((d) => Math.hypot(d.x - x, d.y - y) > 2.6 * r);
-        if (clearOfHole && clearOfDots) break;
+      // best of 40 random spots: the one farthest from the dots so far
+      let x = cx, y = cy, best = -1;
+      for (let k = 0; k < 40; k++) {
+        const px = cx - hw + Math.random() * 2 * hw;
+        const py = cy - hh + Math.random() * 2 * hh;
+        const gap = dots.reduce((m, d) => Math.min(m, Math.hypot(d.x - px, d.y - py)), Infinity);
+        if (gap > best) { best = gap; x = px; y = py; }
       }
       // golden-angle hues, alternating lightness: 50 distinct colours
       const color = `hsl(${(i * 137.508) % 360} 78% ${i % 2 ? 46 : 62}%)`;
       dots.push({ x, y, vx: 0, vy: 0, color, fall: null });
     }
+    resolve(); // in case two ended up touching
   };
 
   const live = () => dots.filter((d) => !d.fall);
@@ -127,16 +132,19 @@ export function createPushBoard() {
 
   const step = (dt, now) => {
     if (pusher && target) {
-      const h = half();
-      const tx = Math.min(Math.max(target.x, h), W - h);
-      const ty = Math.min(Math.max(target.y, h), H - h);
-      // small substeps so a quick swipe cannot jump over a dot
-      const n = Math.min(24, Math.max(1, Math.ceil(Math.hypot(tx - pusher.x, ty - pusher.y) / (r * 0.5))));
-      for (let s = 0; s < n; s++) {
-        pusher.x += (tx - pusher.x) / (n - s);
-        pusher.y += (ty - pusher.y) / (n - s);
+      // steps of at most half a dot radius so a quick swipe cannot jump over
+      // a dot; stop once a pinned dot holds the square back
+      for (let s = 0; s < 24; s++) {
+        const dx = target.x - pusher.x, dy = target.y - pusher.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 0.01) break;
+        const k = Math.min(1, (r * 0.5) / dist);
+        const px = pusher.x, py = pusher.y;
+        pusher.x += dx * k;
+        pusher.y += dy * k;
         resolve();
         dropIn(now);
+        if (Math.hypot(pusher.x - px, pusher.y - py) < 0.01) break;
       }
     }
     const decay = Math.exp(-FRICTION * dt);
@@ -245,8 +253,7 @@ export function createPushBoard() {
     pointerId = e.pointerId;
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     target = toLocal(e);
-    const h = half();
-    pusher = { x: Math.min(Math.max(target.x, h), W - h), y: Math.min(Math.max(target.y, h), H - h) };
+    pusher = { ...target };
   });
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId === pointerId) target = toLocal(e);
