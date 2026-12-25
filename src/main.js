@@ -7,6 +7,7 @@ import { renderWhatColor } from './pages/what-color.js';
 import { renderMoneyCount } from './pages/money-count.js';
 import { renderTraceSquare } from './pages/trace-square.js';
 import { renderHandwriting } from './pages/handwriting.js';
+import { renderPushDots } from './pages/push-dots.js';
 
 const routes = {
   '': renderHome,
@@ -19,6 +20,7 @@ const routes = {
   '/money-count': renderMoneyCount,
   '/trace-square': renderTraceSquare,
   '/handwriting': renderHandwriting,
+  '/push-dots': renderPushDots,
 };
 
 function route() {

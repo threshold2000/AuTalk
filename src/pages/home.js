@@ -7,6 +7,7 @@ const modules = [
   { id: 'money-count',    name: '算錢幣',       emoji: '💰', enabled: true },
   { id: 'trace-square',   name: '塗色練習',     emoji: '🖌️', enabled: true },
   { id: 'handwriting',    name: '寫字練習',     emoji: '✏️', enabled: true },
+  { id: 'push-dots',      name: '推圓點',       emoji: '🔵', enabled: true },
 ];
 
 export function renderHome(root) {
